@@ -1,5 +1,9 @@
 # Photosynthesis climate-adaptation model
 
+<img src="docs/art/opening.png" width="100%" alt="Leaves in a changing climate. Left, a sketch of a leaf section: CO2 enters through a pore, water and heat leave. Right, CO2 gained against air temperature for a C3 and a C4 leaf.">
+
+<sub>Drawing: the leaf is a sketch; the two curves come from the leaf model of FokoLab, not from a run of this repository.</sub>
+
 Postdoctoral research code for modelling photosynthesis, leaf heat balance, hydraulics, and evolutionary trait adaptation across environmental conditions.
 
 The repository organizes a coupled C3/C4 photosynthesis modelling workflow into a reproducible Python package. The model links biochemical carbon assimilation, stomatal/hydraulic constraints, heat balance, sensitivity analysis, and evolutionary optimization of selected traits.
