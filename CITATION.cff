@@ -6,5 +6,5 @@ authors:
   - family-names: "Foko Kuate"
     given-names: "Chilperic Armel"
 repository-code: "https://github.com/chilperic/photosynthesis-climate-adaptation-model"
-version: "0.2.0"
+version: "0.3.0"
 license: MIT

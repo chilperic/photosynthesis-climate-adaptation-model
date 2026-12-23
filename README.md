@@ -165,6 +165,10 @@ An MIT license is included as a practical default for the reusable code. Check a
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the directory map, output conventions, provenance and cleanup boundaries.
 
-## Reproducible 0.2 workflow
+## Corrected in 0.3
+
+Version 0.3.0 corrects nine errors in the physics. **Results made with 0.2.0 or earlier must be run again.** See [what changed](docs/MIGRATION-0.3.md).
+
+## Reproducible workflow
 
 See [reproduction instructions](docs/REPRODUCING.md), [scientific migration notes](docs/MIGRATION-0.2.md), and the [FAIR implementation record](docs/FAIR.md). Numerical reliability checks do not substitute for empirical validation.

@@ -7,7 +7,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 meta = json.loads((root / "codemeta.json").read_text())
 assert meta["@type"] == "SoftwareSourceCode"
-assert meta["version"] == "0.2.0"
+assert meta["version"] == "0.3.0"
 assert meta["codeRepository"].startswith("https://github.com/chilperic/")
 manifest = json.loads((root / "data-manifest.json").read_text())
 for item in manifest["files"]:

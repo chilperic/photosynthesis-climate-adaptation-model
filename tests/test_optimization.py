@@ -69,5 +69,7 @@ def test_real_default_ipopt_solve():
     assert np.isfinite(out["assimilation_total"])
     assert out["max_constraint_violation"] < 1e-4
     assert out["assimilation_total"] == pytest.approx(
-        1e6 * (out["co2_assimilation_rate_bs"] + out["co2_assimilation_rate_mes"])
+        out["co2_assimilation_rate_bs"] + out["co2_assimilation_rate_mes"]
     )
+    # what is fixed must have entered through the stomata
+    assert out["assimilation_total"] == pytest.approx(out["co2_uptake_rate"], abs=1e-4)

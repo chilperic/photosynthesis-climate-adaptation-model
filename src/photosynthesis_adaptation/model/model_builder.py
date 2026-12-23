@@ -6,6 +6,7 @@ import numpy as np
 from photosynthesis_adaptation.model import biochemical_model as biochemical
 from photosynthesis_adaptation.model import heat_model as heat
 from photosynthesis_adaptation.model import hydraulic_model as hydraulic
+from photosynthesis_adaptation.utils import unit_conversion as uc
 
 
 class ModelBuilder:
@@ -82,7 +83,9 @@ class ModelBuilder:
         self.opti.set_initial(v["g_s"], 0.1)
         self.opti.set_initial(v["temp_mes"], self.params["b_air"])
         self.opti.set_initial(v["temp_bs"], self.params["b_air"])
-        self.opti.set_initial(v["co2_mes"], self.params["co2_atm"])
+        self.opti.set_initial(
+            v["co2_mes"], 0.5 * uc.ubar_to_molar_concentration(self.params["co2_atm"])
+        )
         self.opti.set_initial(v["f_pepc"], 0.05)
         self.opti.set_initial(v["f_rubisco_mes"], 0.9)
         self.opti.set_initial(v["f_rubisco_bs"], 0.05)
@@ -147,10 +150,8 @@ class ModelBuilder:
         # ===========================================================
         a_bs = self.biochemical_output.get("co2_assimilation_rate_bs", 0)
         a_mes = self.biochemical_output.get("co2_assimilation_rate_mes", 0)
-        assimilation_total = (a_bs + a_mes) * 1e6
-        assimilation_total = ca.fmax(assimilation_total, 1e-6)
-
-        self.opti.minimize(-assimilation_total)
+        # Signed net rate: respiration in one compartment is a cost of the whole leaf.
+        self.opti.minimize(-(a_bs + a_mes))
 
     # ===============================================================
     # SOLVE
@@ -160,9 +161,22 @@ class ModelBuilder:
         if self.opti is None:
             raise RuntimeError("Call build() before run()")
         _set_solver_options(self.opti, solver_options)
-        try:
-            sol = self.opti.solve()
-        except RuntimeError as error:
+        # The problem is non-convex: closed stomata with zero net gain is a local optimum.
+        # Solve from three starts and keep the best; res["starts_agreeing"] reports how many reach it.
+        sol, gains, error = None, [], None
+        for g_s, fractions in _STARTS:
+            self.opti.set_initial(self.variables["g_s"], g_s)
+            for name, value in zip(("f_pepc", "f_rubisco_mes", "f_rubisco_bs"), fractions):
+                self.opti.set_initial(self.variables[name], value)
+            try:
+                candidate = self.opti.solve()
+            except RuntimeError as failure:
+                error = failure
+                continue
+            gains.append(-float(candidate.value(self.opti.f)))
+            if gains[-1] == max(gains):
+                sol = candidate
+        if sol is None:
             if raise_on_failure:
                 raise RuntimeError("Photosynthesis optimization failed") from error
             return {
@@ -201,7 +215,11 @@ class ModelBuilder:
         # Assimilation total (final check)
         res["assimilation_total"] = (
             res.get("co2_assimilation_rate_bs", 0.0) + res.get("co2_assimilation_rate_mes", 0.0)
-        ) * 1e6
+        )
+
+        res["starts_agreeing"] = sum(
+            abs(gain - max(gains)) <= 1e-3 * max(1.0, abs(max(gains))) for gain in gains
+        )
 
         stats = sol.stats()
         constraints = np.asarray(sol.value(self.opti.g)).reshape(-1)
@@ -229,9 +247,9 @@ class ModelBuilder:
         b_air = self.symbolic_params["b_air"]
         irr = self.symbolic_params["solar_irradiance"]
 
-        temp_C = a_air * irr + b_air
-        temp_C = ca.fmax(5, ca.fmin(45, temp_C))
-        temp_K = temp_C + 273.15
+        # b_air is in kelvin (climate presets 281-300 K); the clamp is 5-45 °C.
+        temp_K = ca.fmax(278.15, ca.fmin(318.15, a_air * irr + b_air))
+        temp_C = temp_K - 273.15
 
         self.symbolic_params["temp_C"] = temp_C
         self.symbolic_params["temp_K"] = temp_K
@@ -273,6 +291,14 @@ class ModelBuilder:
         for n, sym in symbolic_params.items():
             if n in evolvable_list:
                 self.evolvable_params[n] = sym
+
+
+# (stomatal conductance [mol m-2 s-1], (PEPC, mesophyll Rubisco, bundle-sheath Rubisco))
+_STARTS = (
+    (0.1, (0.05, 0.9, 0.05)),
+    (0.25, (0.5, 0.1, 0.4)),
+    (0.03, (0.3, 0.4, 0.3)),
+)
 
 
 # ===============================================================
