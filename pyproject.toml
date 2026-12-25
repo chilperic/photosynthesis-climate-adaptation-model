@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "photosynthesis-adaptation"
-version = "0.2.0"
+version = "0.3.0"
 description = "Coupled C3/C4 photosynthesis, heat, hydraulics, sensitivity, and evolutionary adaptation model."
 readme = "README.md"
 requires-python = ">=3.10,<3.13"

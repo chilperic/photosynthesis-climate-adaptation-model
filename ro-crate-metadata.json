@@ -46,7 +46,7 @@
       "@type": "SoftwareSourceCode",
       "name": "Photosynthesis climate adaptation model",
       "codeRepository": "https://github.com/chilperic/photosynthesis-climate-adaptation-model",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "programmingLanguage": "Python",
       "author": {
         "@id": "#author"

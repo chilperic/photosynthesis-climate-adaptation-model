@@ -38,7 +38,9 @@ class HydraulicModel:
         )
 
         # ----- Transpiration Rate -----
-        transpiration_rate = _calculate_transpiration_rate(g_s, rel_humidity, temp_mes)
+        transpiration_rate = _calculate_transpiration_rate(
+            g_s, rel_humidity, temp_mes, self.symbolic_params["temp"]
+        )
 
         # ----- Constraints -----
         self.opti.subject_to(transpiration_rate <= max_water_uptake)
@@ -87,13 +89,14 @@ def _calculate_max_water_uptake(soil_water_potential, leaf_water_potential, k_l)
     return k_l * (soil_water_potential - leaf_water_potential)
 
 
-def _calculate_transpiration_rate(g_s, rel_humidity, temp):
+def _calculate_transpiration_rate(g_s, rel_humidity, temp_leaf, temp_air):
     """
     Calculate the transpiration rate in terms of the atmospheric demand from Bonan (2019).
 
     Args:
         gs: Stomatal conductance (mol/m^2/s)
-        temp: Temperature (K)
+        temp_leaf: Leaf temperature (K); sets the vapour pressure inside the leaf
+        temp_air: Air temperature (K); sets the vapour pressure of the air
         rel_humidity: Relative humidity (%)
     Returns:
         transpiration_rate: Transpiration rate (mol/m^2/s)
@@ -101,9 +104,9 @@ def _calculate_transpiration_rate(g_s, rel_humidity, temp):
 
     barometric_pressure = 101325
 
-    saturation_vapor_pressure = _calculate_saturation_vapor_pressure(temp)
+    saturation_vapor_pressure = _calculate_saturation_vapor_pressure(temp_leaf)
     actual_vapor_pressure = _calculate_actual_vapor_pressure(
-        saturation_vapor_pressure, rel_humidity
+        _calculate_saturation_vapor_pressure(temp_air), rel_humidity
     )
 
     transpiration_rate = (

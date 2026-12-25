@@ -84,10 +84,9 @@ class BiochemicalModel:
         # -----------------------------------------------------------
         # Kinetic parameters (temperature-corrected)
         # -----------------------------------------------------------
+        # The presets give k_c, k_o and k_p in µbar; every CO2 and O2 value below is in µmol m⁻³.
         k_c_25, k_o_25, k_p_25 = (
-            self.symbolic_params["k_c"],
-            self.symbolic_params["k_o"],
-            self.symbolic_params["k_p"],
+            uc.ubar_to_molar_concentration(self.symbolic_params[k]) for k in ("k_c", "k_o", "k_p")
         )
         k_c_ea, k_o_ea, k_p_ea = (
             self.symbolic_params["k_c_ea"],
@@ -132,7 +131,8 @@ class BiochemicalModel:
         g_bs = uc.convert_conductance_w_bar(g_bs_25)
         self.symbolic_params["g_bs_uc"] = g_bs
 
-        g_s_m_s = uc.convert_conductance(g_s)
+        # g_s is the conductance to water vapour (it sets transpiration); CO2 diffuses 1.6 times slower.
+        g_s_m_s = uc.convert_conductance(g_s / 1.6)
 
         # -----------------------------------------------------------
         # Core CO₂ and enzyme fluxes
@@ -144,7 +144,6 @@ class BiochemicalModel:
             k_o_bs,
             k_c_bs,
             pepc_rate,
-            r_mes,
             r_bs,
             g_bs,
             co2_mes,
@@ -171,12 +170,12 @@ class BiochemicalModel:
             "v_pmax": v_pmax,
             "v_cmax_mes": v_cmax_mes,
             "v_cmax_bs": v_cmax_bs,
-            "co2_assimilation_rate_bs": ca.fmax(co2_assimilation_rate_bs, 1e-9),
-            "co2_assimilation_rate_mes": ca.fmax(co2_assimilation_rate_mes, 1e-9),
-            "pepc_rate": ca.fmax(pepc_rate, 1e-9),
+            "co2_assimilation_rate_bs": co2_assimilation_rate_bs,
+            "co2_assimilation_rate_mes": co2_assimilation_rate_mes,
+            "pepc_rate": pepc_rate,
             "r_mes": r_mes,
             "r_bs": r_bs,
-            "co2_uptake_rate": ca.fmax(co2_uptake_rate, 1e-9),
+            "co2_uptake_rate": co2_uptake_rate,
             "gamma_star_mes": gamma_star_mes,
             "gamma_star_bs": gamma_star_bs,
         }
@@ -208,7 +207,6 @@ def _safe_assimilation_bs_rate(
     k_o,
     k_c,
     pepc_rate,
-    r_mes,
     r_bs,
     g_bs,
     co2_mes,
@@ -218,21 +216,25 @@ def _safe_assimilation_bs_rate(
     a_o,
     alpha,
 ):
-    """Numerically stable quadratic form for bundle sheath assimilation."""
-    a = 1 - (alpha / a_o) * (k_o / k_c)
+    """Net bundle-sheath assimilation, von Caemmerer (2000), eqs 4.21-4.24.
+
+    Mesophyll respiration is subtracted once, in the mesophyll rate, and so does not appear here.
+    The result is signed: a sheath that respires more than it fixes returns a negative value.
+    """
+    a = 1 - (alpha / a_o) * (k_c / k_o)
     b_c = -(
-        (pepc_rate - r_mes + g_bs * co2_mes)
+        (pepc_rate + g_bs * co2_mes)
         + (v_cmax_bs - r_bs)
-        + g_bs * (k_c * (1 + o2_mes / k_c))
+        + g_bs * (k_c * (1 + o2_mes / k_o))
         + ((alpha / a_o) * (gamma_star * v_cmax_bs + (r_bs * k_c / k_o)))
     )
-    c_c = (v_cmax_bs - r_bs) * (pepc_rate - r_mes + g_bs * co2_mes) - (
+    c_c = (v_cmax_bs - r_bs) * (pepc_rate + g_bs * co2_mes) - (
         v_cmax_bs * g_bs * gamma_star * o2_mes
         + r_bs * g_bs * k_c * (1 + (o2_mes / k_o))
     )
     disc = b_c**2 - 4 * a * c_c
     disc = ca.fmax(disc, 0)  # avoid negative under sqrt
-    return ca.fmax((-b_c - ca.sqrt(disc)) / (2 * a), 1e-9)
+    return (-b_c - ca.sqrt(disc)) / (2 * a)
 
 
 def _calculate_assimilation_mes_rate(
